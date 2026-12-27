@@ -1,4 +1,4 @@
-hename: Build YuanFlow APK
+name: Build YuanFlow APK
 
 on:
   push:
