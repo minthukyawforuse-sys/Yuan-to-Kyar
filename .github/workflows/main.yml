@@ -1,0 +1,456 @@
+name: Build YuanFlow APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate YuanFlow Android project (All-in-One)
+        run: |
+          set -euo pipefail
+          mkdir -p app
+          mkdir -p app/src/main
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/java/com/yuanflow/app
+
+          cat << 'YF_EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          YF_EOF
+
+          cat << 'YF_EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "YuanFlow"
+          include(":app")
+          YF_EOF
+
+          cat << 'YF_EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          YF_EOF
+
+          cat << 'YF_EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.yuanflow.app"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.yuanflow.app"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+          }
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="YuanFlow"
+                  android:theme="@style/Theme.Material3.Dark.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".OverlayService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="floating_currency_converter_overlay" />
+                  </service>
+
+                  <service
+                      android:name=".PriceAccessibilityService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+              </application>
+          </manifest>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <monochrome android:drawable="@drawable/ic_notif_yuan" />
+          </adaptive-icon>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <monochrome android:drawable="@drawable/ic_notif_yuan" />
+          </adaptive-icon>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/drawable/ic_launcher_background.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:type="linear"
+                          android:startX="16"
+                          android:startY="10"
+                          android:endX="96"
+                          android:endY="102">
+                          <item android:color="#1E3352" android:offset="0.0" />
+                          <item android:color="#0E1A2D" android:offset="0.58" />
+                          <item android:color="#060B14" android:offset="1.0" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:type="radial"
+                          android:centerX="82"
+                          android:centerY="20"
+                          android:gradientRadius="72">
+                          <item android:color="#A86D93BD" android:offset="0.0" />
+                          <item android:color="#383A5476" android:offset="0.55" />
+                          <item android:color="#00070D18" android:offset="1.0" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path android:pathData="M0,0h108v108h-108z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient
+                          android:type="radial"
+                          android:centerX="24"
+                          android:centerY="84"
+                          android:gradientRadius="56">
+                          <item android:color="#4D2C486C" android:offset="0.0" />
+                          <item android:color="#00070D18" android:offset="1.0" />
+                      </gradient>
+                  </aapt:attr>
+              </path>
+          </vector>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:pathData="M54,29 A25,25 0 1,1 53.99,29 Z"
+                  android:fillColor="#14FFFFFF"
+                  android:strokeColor="#54FFFFFF"
+                  android:strokeWidth="1.25" />
+              <path
+                  android:pathData="M43.5,41 L54,53.5 L64.5,41 M54,53.5 L54,69.5"
+                  android:strokeColor="#F8FAFC"
+                  android:strokeWidth="3.1"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round" />
+              <path
+                  android:pathData="M45,56.5 L63,56.5"
+                  android:strokeColor="#DBEAFE"
+                  android:strokeWidth="2.4"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M46.5,62.5 L61.5,62.5"
+                  android:strokeColor="#93C5FD"
+                  android:strokeWidth="2.4"
+                  android:strokeLineCap="round" />
+              <path
+                  android:pathData="M71.5,33.1 A3.4,3.4 0 1,1 71.49,33.1 Z"
+                  android:fillColor="#93C5FD"
+                  android:strokeColor="#0C1728"
+                  android:strokeWidth="1.4" />
+          </vector>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/drawable/ic_notif_yuan.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:pathData="M6,4.5 L12,11.5 L18,4.5 M12,11.5 L12,19.5 M7.5,13.5 L16.5,13.5 M8,16.8 L16,16.8"
+                  android:strokeColor="#FFFFFF"
+                  android:strokeWidth="2.1"
+                  android:strokeLineCap="round"
+                  android:strokeLineJoin="round" />
+          </vector>
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowContentChanged|typeWindowStateChanged|typeViewScrolled"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagIncludeNotImportantViews|flagReportViewIds"
+              android:canRetrieveWindowContent="true"
+              android:notificationTimeout="250" />
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/java/com/yuanflow/app/PriceParser.kt
+          package com.yuanflow.app
+
+          import java.text.NumberFormat
+          import java.util.Locale
+
+          data class DetectedPrice(val cny: Double, val label: String)
+
+          object PriceParser {
+              private val pattern = Regex(
+                  """(?:(?:¥|￥|RMB|CNY)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?))|(?:([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:元|块))""",
+                  RegexOption.IGNORE_CASE
+              )
+
+              fun extract(texts: List<String>): List<DetectedPrice> {
+                  val out = mutableListOf<DetectedPrice>()
+                  val seen = mutableSetOf<Double>()
+                  for (raw in texts) {
+                      for (m in pattern.findAll(raw)) {
+                          val num = (m.groups[1]?.value ?: m.groups[2]?.value ?: "")
+                              .replace(",", "").toDoubleOrNull() ?: continue
+                          if (num > 0 && seen.add(num)) {
+                              out.add(DetectedPrice(num, raw.take(26).trim()))
+                          }
+                      }
+                  }
+                  return out
+              }
+
+              fun formatMmk(cny: Double, rate: Double): String {
+                  val mmk = Math.round(cny * rate)
+                  return NumberFormat.getNumberInstance(Locale.US).format(mmk) + " Ks"
+              }
+          }
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/java/com/yuanflow/app/PriceAccessibilityService.kt
+          package com.yuanflow.app
+
+          import android.accessibilityservice.AccessibilityService
+          import android.content.Intent
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          class PriceAccessibilityService : AccessibilityService() {
+
+              companion object {
+                  const val ACTION_PRICES = "com.yuanflow.app.PRICES_DETECTED"
+                  const val EXTRA_CNY_ARRAY = "cny_array"
+                  const val EXTRA_LABELS = "labels_array"
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  val root = rootInActiveWindow ?: return
+                  val texts = mutableListOf<String>()
+                  collectText(root, texts)
+                  val detected = PriceParser.extract(texts)
+                  if (detected.isNotEmpty()) {
+                      val intent = Intent(ACTION_PRICES).apply {
+                          setPackage(packageName)
+                          putExtra(EXTRA_CNY_ARRAY, detected.map { it.cny }.toDoubleArray())
+                          putStringArrayListExtra(EXTRA_LABELS, ArrayList(detected.map { it.label }))
+                      }
+                      sendBroadcast(intent)
+                  }
+              }
+
+              private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+                  if (node == null) return
+                  node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+                  for (i in 0 until node.childCount) {
+                      collectText(node.getChild(i), out)
+                  }
+              }
+
+              override fun onInterrupt() {}
+          }
+          YF_EOF
+
+          cat << 'YF_EOF' > app/src/main/java/com/yuanflow/app/OverlayService.kt
+          package com.yuanflow.app
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.Service
+          import android.content.*
+          import android.content.pm.ServiceInfo
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.text.InputType
+          import android.view.*
+          import android.widget.*
+          import androidx.core.app.NotificationCompat
+          import androidx.core.app.ServiceCompat
+          import kotlin.math.hypot
+
+          class OverlayService : Service() {
+
+              private lateinit var wm: WindowManager
+              private lateinit var prefs: SharedPreferences
+              private val handler = Handler(Looper.getMainLooper())
+
+              private var chatHeadView: View? = null
+              private var boxView: View? = null
+              private var islandView: LinearLayout? = null
+              private var islandTicker: TextView? = null
+              private var islandList: LinearLayout? = null
+              private var islandExpanded = false
+              private var pricesOnly = true
+              private var detectedPrices: List<DetectedPrice> = listOf(DetectedPrice(100.0, "Default"))
+              private var tickerIdx = 0
+
+              private val priceReceiver = object : BroadcastReceiver() {
+                  override fun onReceive(context: Context?, intent: Intent?) {
+                      val arr = intent?.getDoubleArrayExtra(PriceAccessibilityService.EXTRA_CNY_ARRAY) ?: return
+                      val labels = intent.getStringArrayListExtra(PriceAccessibilityService.EXTRA_LABELS) ?: arrayListOf()
+                      detectedPrices = arr.mapIndexed { i, v -> DetectedPrice(v, labels.getOrElse(i) { "Price" }) }
+                      updateIslandTicker()
+                      if (islandExpanded) rebuildIslandList()
+                  }
+              }
+
+              private val tickerTask = object : Runnable {
+                  override fun run() {
+                      if (!islandExpanded && detectedPrices.isNotEmpty()) {
+                          tickerIdx = (tickerIdx + 1) % detectedPrices.size
+                          updateIslandTicker()
+                      }
+                      handler.postDelayed(this, 2800)
+                  }
+              }
+
+              private fun rate() = prefs.getFloat("rate", 832f).toDouble()
+              private fun idleAlpha() = prefs.getFloat("opacity", 0.42f)
+              private fun boxScale() = prefs.getFloat("box_scale", 0.92f).coerceIn(0.65f, 1.15f)
+              private fun islandScale() = prefs.getFloat("island_scale", 0.92f).coerceIn(0.65f, 1.15f)
+              private fun isDark() = prefs.getBoolean("dark_mode", false)
+              private fun bgColor() = if (isDark()) Color.parseColor("#E60A0C10") else Color.parseColor("#E6152338")
+              private fun borderColor() = if (isDark()) Color.parseColor("#2AFFFFFF") else Color.parseColor("#42FFFFFF")
+
+              private fun pillBg(radiusDp: Float) = GradientDrawable().apply {
+                  setColor(bgColor())
+                  cornerRadius = radiusDp * resources.displayMetrics.density
+                  setStroke((1 * resources.displayMetrics.density).toInt(), borderColor())
+              }
+
+              private fun layoutParams(x: Int, y: Int) = WindowManager.LayoutParams(
+                  WindowManager.LayoutParams.WRAP_CONTENT,
+                  WindowManager.LayoutParams.WRAP_CONTENT,
+                  WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                  WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                  PixelFormat.TRANSLUCENT
+              ).apply {
+                  gravity = Gravity.TOP or Gravity.START
+                  this.x = x
+                  this.y = y
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                  prefs = getSharedPreferences("yuanflow", MODE_PRIVATE)
+                  pricesOnly = prefs.getBoolean("prices_only", true)
+                  startForegroundNotif()
+
+                  val filter = IntentFilter(PriceAccessibilityService.ACTION_PRICES)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      registerReceiver(priceReceiver, filter, RECEIVER_NOT_EXPORTED)
+                  } else {
+                      registerReceiver(priceReceiver, filter)
+                  }
+
+                  if (prefs.getBoolean("show_head", true)) addChatHead()
+                  if (prefs.getBoolean("show_island", true)) addDynamicIsland()
+                  handler.postDelayed(tickerTask, 2800)
+              }
+
+              private fun addChatHead() {
+                  val lp = layoutParams(60, 520)
+                  val orb = ImageView(this).apply {
+                      setImageResource(R.drawable.ic_notif_yuan)
+                      scaleType = ImageView.ScaleTyp
